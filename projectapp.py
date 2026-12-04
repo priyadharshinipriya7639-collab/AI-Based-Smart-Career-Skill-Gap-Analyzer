@@ -1,6 +1,8 @@
 
 from flask import Flask, render_template, request
 import pymupdf
+import nltk
+import re
 
 app = Flask(__name__)
 
@@ -76,34 +78,108 @@ SKILL_RECOMMENDATIONS = {
 }
 
 
-# Extract Skills from Resume
-def extract_skills(resume_text):
-    extracted_skills = []
+# NLP Text Preprocessing using NLTK
+def preprocess_resume_text(resume_text):
+
     text = resume_text.lower()
 
+    text = re.sub(r"\s+", " ", text).strip()
+
+    tokens = nltk.wordpunct_tokenize(text)
+
+    return text, tokens
+
+
+# Extract Skills from Resume
+def extract_skills(resume_text):
+
+    extracted_skills = []
+
+    text, tokens = preprocess_resume_text(resume_text)
+
     for skill in SKILLS_LIST:
-        if skill.lower() in text:
+
+        skill_text = skill.lower()
+
+        # Prevent C from matching inside C++ or C#
+        if skill_text == "c":
+            skill_pattern = r"(?<![a-z0-9])c(?![a-z0-9+#])"
+
+        else:
+            skill_pattern = (
+                r"(?<![a-z0-9])"
+                + re.escape(skill_text)
+                + r"(?![a-z0-9])"
+            )
+
+        if re.search(skill_pattern, text):
             extracted_skills.append(skill)
 
     return extracted_skills
 
 
+# COMBINED SKILL DETECTION TEST
+def test_skill_detection():
+
+    test_resume = """
+    I have experience in C, C++, Java, JavaScript,
+    Python, SQL, React.js and MongoDB.
+    """
+
+    detected_skills = extract_skills(test_resume)
+
+    print("\n----- COMBINED SKILL DETECTION TEST -----")
+    print("Sample Resume:", test_resume)
+    print("Detected Skills:", detected_skills)
+
+    expected_skills = [
+        "C",
+        "C++",
+        "Java",
+        "JavaScript",
+        "Python",
+        "SQL",
+        "React.js",
+        "MongoDB"
+    ]
+
+    test_passed = True
+
+    for skill in expected_skills:
+
+        if skill in detected_skills:
+            print(f"PASS: {skill}")
+        else:
+            print(f"FAIL: {skill}")
+            test_passed = False
+
+    if test_passed:
+        print("\nALL TESTS PASSED!")
+    else:
+        print("\nSOME TESTS FAILED!")
+
+    print("----------------------------------------\n")
+
+
 # Analyze Skill Gap
 def analyze_skill_gap(extracted_skills):
+
     results = []
+
+    extracted_lower = [
+        skill.lower() for skill in extracted_skills
+    ]
 
     for role, required_skills in JOB_ROLES.items():
 
         matched_skills = [
             skill for skill in required_skills
-            if skill.lower() in
-            [s.lower() for s in extracted_skills]
+            if skill.lower() in extracted_lower
         ]
 
         missing_skills = [
             skill for skill in required_skills
-            if skill.lower() not in
-            [s.lower() for s in extracted_skills]
+            if skill.lower() not in extracted_lower
         ]
 
         match_percentage = (
@@ -157,6 +233,7 @@ def analyze():
         return "Please upload a PDF file!"
 
     try:
+
         pdf_bytes = file.read()
 
         document = pymupdf.open(
@@ -174,12 +251,15 @@ def analyze():
         if not resume_text.strip():
             return "No readable text found in this PDF."
 
+        # NLP preprocessing and skill extraction
         extracted_skills = extract_skills(resume_text)
 
+        # Skill gap analysis
         skill_gap_results = analyze_skill_gap(
             extracted_skills
         )
 
+        # Find best matching career role
         best_role = max(
             skill_gap_results,
             key=lambda x: x["match_percentage"]
@@ -198,4 +278,8 @@ def analyze():
 
 
 if __name__ == "__main__":
+
+    # Run combined skill detection test
+    test_skill_detection()
+
     app.run(debug=True)
