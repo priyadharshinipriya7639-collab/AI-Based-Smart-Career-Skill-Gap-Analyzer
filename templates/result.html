@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Resume Analysis Result</title>
+</head>
+<body>
+
+    <h1>Resume Text Extracted Successfully!</h1>
+    <h2>Skills Identified</h2>
+
+{% if skills %}
+    <ul>
+        {% for skill in skills %}
+            <li>{{ skill }}</li>
+        {% endfor %}
+    </ul>
+{% else %}
+    <p>No skills found.</p>
+{% endif %}
+    <h2>Best Career Recommendation</h2>
+
+<h3>{{ best_role.role }}</h3>
+
+<p>Your Best Match: {{ best_role.match_percentage }}%</p>
+
+<p>Recommended Career Based on Your Resume Skills!</p>
+
+<hr>
+    <h2>Job Role Skill Gap Analysis</h2>
+
+{% for item in results %}
+    <h3>{{ item.role }}</h3>
+
+    <p>Skill Match: {{ item.match_percentage }}%</p>
+
+    <p>Matched Skills:
+        {{ item.matched_skills | join(', ') }}
+    </p>
+
+    <p>Missing Skills:
+        {{ item.missing_skills | join(', ') }}
+    </p>
+
+    <hr>
+{% endfor %}
+
+    <h3>Your Resume Content:</h3>
+
+    <pre>{{ resume_text }}</pre>
+
+    <br>
+
+    <a href="/upload">Upload Another Resume</a>
+
+</body>
+</html>
